@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catur Online</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+:root{--bg:#15211f;--panel:#1f302d;--ink:#f1ead7;--mute:#9fb3ab;--light:#e8dcc0;--dark:#5f7f6b;--acc:#e0a526;--bad:#ff8a6b}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:'Bricolage Grotesque',system-ui,sans-serif}
+body{display:flex;justify-content:center;padding:16px}
+main{width:100%;max-width:520px}
+h1{font-size:2rem;font-weight:800;margin:8px 0 4px;letter-spacing:-.02em}
+h2{font-size:1.1rem;margin:0 0 10px}
+p.sub{color:var(--mute);margin:0 0 20px}
+.card{background:var(--panel);border-radius:14px;padding:18px;margin-bottom:14px}
+label{display:block;font-size:.85rem;color:var(--mute);margin:12px 0 4px}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #38504b;background:#12201d;color:var(--ink);font:inherit}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 16px;cursor:pointer;background:var(--acc);color:#1b1500}
+button.alt{background:#2c423e;color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:8px;margin-top:10px;align-items:center}.row>*{flex:1}
+.row>button.fit{flex:0 0 auto}
+.err{color:var(--bad);min-height:1.2em;margin-top:8px;font-size:.9rem}
+.hide{display:none!important}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.top span{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top button{padding:8px 12px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.seg button{background:#2c423e;color:var(--ink);display:flex;flex-direction:column;gap:2px;padding:10px 4px}
+.seg button small{color:var(--mute);font-weight:400}
+.seg button.on{background:var(--acc);color:#1b1500}.seg button.on small{color:#4a3800}
+.li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #2c423e}
+.li:first-child{border-top:0}
+.li button{padding:8px 12px}
+.player{display:flex;justify-content:space-between;align-items:center;padding:6px 4px;font-weight:600}
+.player small{color:var(--mute);font-weight:400;margin-left:6px}
+.clock{font-variant-numeric:tabular-nums;font-size:1.3rem;font-weight:800;background:#12201d;border-radius:8px;padding:4px 12px}
+.clock.run{background:var(--acc);color:#1b1500}
+#board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border-radius:8px;overflow:hidden;user-select:none;touch-action:manipulation}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;font-size:min(9.5vw,48px);line-height:1;cursor:pointer}
+.sq.l{background:var(--light)}.sq.d{background:var(--dark)}
+.sq.last::before,.sq.sel::before{content:"";position:absolute;inset:0;background:rgba(224,165,38,.45)}
+.sq.sel::before{background:rgba(224,165,38,.8)}
+.sq.hint::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;background:rgba(21,33,31,.4)}
+.sq.hint.cap::after{width:86%;height:86%;background:none;border:5px solid rgba(21,33,31,.4)}
+.sq.chk{box-shadow:inset 0 0 0 4px var(--bad)}
+.pc{position:relative;z-index:1}
+.pc.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 3px #000}
+.pc.b{color:#161616;text-shadow:0 0 1px rgba(255,255,255,.35)}
+#status{margin:12px 0;font-weight:600;min-height:1.4em}
+.code{font-size:1.4rem;font-weight:800;letter-spacing:.15em;color:var(--acc)}
+.muted{color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Catur Online</h1>
+
+  <!-- 1. LOGIN GOOGLE -->
+  <section id="auth" class="card hide">
+    <p class="sub">Masuk untuk mulai bermain.</p>
+    <button id="google" style="width:100%">Masuk dengan Google</button>
+    <div id="autherr" class="err" role="alert"></div>
+  </section>
+
+  <!-- 2. USERNAME -->
+  <section id="uname" class="card hide">
+    <h2>Pilih username</h2>
+    <p class="sub">Username dipakai teman untuk mencarimu dan tidak bisa diubah.</p>
+    <label for="un">Username (3–16 karakter: huruf, angka, _)</label>
+    <input id="un" maxlength="16" autocomplete="off" autocapitalize="off">
+    <div class="row"><button id="saveName">Simpan username</button></div>
+    <div id="unerr" class="err" role="alert"></div>
+  </section>
+
+  <!-- 3. LOBI -->
+  <section id="lobby" class="hide">
+    <div class="top"><span id="who"></span><button id="out" class="alt">Keluar</button></div>
+    <div class="card">
+      <h2>Mulai bermain</h2>
+      <div class="seg" id="seg">
+        <button data-tc="bullet">Bullet<small>1 menit</small></button>
+        <button data-tc="blitz">Blitz<small>3 + 2</small></button>
+        <button data-tc="rapid">Rapid<small>10 menit</small></button>
+      </div>
+      <button id="find" style="width:100%">Cari lawan online</button>
+      <div id="qbox" class="row hide"><span id="qtxt" class="muted"></span><button id="qcancel" class="alt fit">Batal</button></div>
+      <div class="row"><button id="link" class="alt">Buat tautan untuk teman</button></div>
+      <label for="code">Punya kode permainan?</label>
+      <div class="row" style="margin-top:0"><input id="code" maxlength="5" placeholder="ABCDE" autocapitalize="characters"><button id="join" class="alt fit">Gabung</button></div>
+      <div id="lobbyerr" class="err" role="alert"></div>
+    </div>
+    <div class="card">
+      <h2>Teman</h2>
+      <div class="row" style="margin-top:0"><input id="fq" placeholder="Cari username" autocapitalize="off"><button id="addf" class="alt fit">Tambah teman</button></div>
+      <div id="ferr" class="err" role="status"></div>
+      <div id="flist"></div>
+    </div>
+  </section>
+
+  <!-- 4. PERMAINAN -->
+  <section id="game" class="hide">
+    <div class="top"><span>Kode <b class="code" id="gcode"></b> <small id="gtc"></small></span><button id="leave" class="alt">Lobi</button></div>
+    <div class="player"><span><span id="pTop"></span><small id="cTop"></small></span><span class="clock" id="kTop"></span></div>
+    <div id="board" role="grid" aria-label="Papan catur"></div>
+    <div class="player"><span><span id="pBot"></span><small id="cBot"></small></span><span class="clock" id="kBot"></span></div>
+    <div id="status" role="status"></div>
+    <div class="row"><button id="resign" class="alt">Menyerah</button><button id="copy" class="alt">Salin tautan</button></div>
+  </section>
+</main>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithPopup,GoogleAuthProvider,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,collection,query,where,setDoc,getDoc,getDocs,updateDoc,deleteDoc,onSnapshot,runTransaction,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// === GANTI dengan konfigurasi proyek Firebase-mu ===
+const firebaseConfig = {
+  apiKey: "ISI_API_KEY",
+  authDomain: "PROJECT_ID.firebaseapp.com",
+  projectId: "PROJECT_ID",
+  appId: "ISI_APP_ID"
+};
+
+const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const go = n => ["auth","uname","lobby","game"].forEach(x => $(x).classList.toggle("hide", x !== n));
+const say = (id, t) => $(id).textContent = t;
+const pretty = e => ({"permission-denied":"Akses ditolak. Periksa aturan Firestore.","auth/popup-closed-by-user":"Login dibatalkan.","auth/unauthorized-domain":"Domain ini belum diizinkan di Firebase Authentication."}[e.code] || e.message);
+const TC = {bullet:{base:60000,inc:0,l:"Bullet 1+0"}, blitz:{base:180000,inc:2000,l:"Blitz 3+2"}, rapid:{base:600000,inc:0,l:"Rapid 10+0"}};
+const GLYPH = {k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
+const newId = () => Array.from({length:5}, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.random()*32|0]).join("");
+const chess = new Chess();
+let user = null, me = null, tcKey = "blitz", subs = [], inR = [], outR = [], inv = [];
+let gid = null, gref = null, unsub = null, data = null, sel = null, flagging = false;
+let qUnsub = null, qTimer = null;
+
+/* ---------- Login & username ---------- */
+$("google").onclick = async () => { say("autherr", ""); try { await signInWithPopup(auth, new GoogleAuthProvider()); } catch (e) { say("autherr", pretty(e)); } };
+$("out").onclick = async () => { await stopQueue(true); signOut(auth); };
+
+onAuthStateChanged(auth, async u => {
+  subs.forEach(f => f()); subs = []; leave(); user = u; me = null;
+  if (!u) { go("auth"); return; }
+  try {
+    const s = await getDoc(doc(db, "users", u.uid));
+    if (!s.exists()) { go("uname"); return; }
+    me = s.data(); start();
+  } catch (e) { go("auth"); say("autherr", pretty(e)); }
+});
+
+$("saveName").onclick = async () => {
+  const n = $("un").value.trim(), l = n.toLowerCase();
+  if (!/^[a-z0-9_]{3,16}$/i.test(n)) { say("unerr", "Gunakan 3–16 karakter: huruf, angka, atau _."); return; }
+  try {
+    await runTransaction(db, async t => {
+      const r = doc(db, "usernames", l);
+      if ((await t.get(r)).exists()) throw {code: "taken"};
+      t.set(r, {uid: user.uid});
+      t.set(doc(db, "users", user.uid), {username: n, lower: l, created: serverTimestamp()});
+    });
+    me = {username: n, lower: l}; start();
+  } catch (e) { say("unerr", e.code === "taken" ? "Username sudah dipakai. Coba yang lain." : pretty(e)); }
+};
+
+function start() {
+  say("who", "@" + me.username);
+  const rq = collection(db, "requests");
+  subs.push(onSnapshot(query(rq, where("to", "==", user.uid)), s => { inR = s.docs.map(d => ({id: d.id, ...d.data()})); drawFriends(); }));
+  subs.push(onSnapshot(query(rq, where("from", "==", user.uid)), s => { outR = s.docs.map(d => ({id: d.id, ...d.data()})); drawFriends(); }));
+  subs.push(onSnapshot(query(collection(db, "games"), where("invite", "==", user.uid)), s => { inv = s.docs.map(d => ({id: d.id, ...d.data()})).filter(g => !g.black && !g.over); drawFriends(); }));
+  const h = location.hash.slice(1).toUpperCase();
+  if (h) openGame(h); else go("lobby");
+}
+
+/* ---------- Kecepatan ---------- */
+document.querySelectorAll("#seg button").forEach(b => b.onclick = () => { tcKey = b.dataset.tc; markTc(); });
+const markTc = () => document.querySelectorAll("#seg button").forEach(b => b.classList.toggle("on", b.dataset.tc === tcKey));
+markTc();
+
+/* ---------- Data permainan ---------- */
+const newGame = (w, wn, b, bn, tc, x = {}) => ({
+  white: w, whiteName: wn, black: b, blackName: bn, fen: new Chess().fen(), pgn: "", last: null,
+  over: false, result: "", tc, tcl: TC[tc].l, wt: TC[tc].base, bt: TC[tc].base, inc: TC[tc].inc,
+  turnAt: null, created: serverTimestamp(), ...x
+});
+
+/* ---------- Cari lawan online ---------- */
+$("find").onclick = async () => {
+  say("lobbyerr", "");
+  const tc = tcKey, qref = doc(db, "queue", user.uid);
+  try { await setDoc(qref, {uid: user.uid, name: me.username, tc, gameId: null, t: Date.now()}); } catch (e) { say("lobbyerr", pretty(e)); return; }
+  $("qbox").classList.remove("hide"); $("find").classList.add("hide");
+  say("qtxt", "Mencari lawan " + TC[tc].l + "…");
+  qUnsub = onSnapshot(qref, s => { const d = s.data(); if (d && d.gameId) { stopQueue(false); deleteDoc(qref); openGame(d.gameId); } });
+  const tryMatch = async () => {
+    try {
+      const s = await getDocs(query(collection(db, "queue"), where("tc", "==", tc)));
+      const c = s.docs.find(d => d.id !== user.uid && !d.data().gameId && Date.now() - d.data().t < 15000);
+      if (!c) { updateDoc(qref, {t: Date.now()}).catch(() => {}); return; }
+      const id = newId();
+      await runTransaction(db, async t => {
+        const a = await t.get(qref), b = await t.get(c.ref);
+        if (!a.exists() || !b.exists() || a.data().gameId || b.data().gameId) throw 0;
+        t.update(qref, {gameId: id}); t.update(c.ref, {gameId: id});
+        t.set(doc(db, "games", id), newGame(b.data().uid, b.data().name, user.uid, me.username, tc));
+      });
+    } catch (e) {}
+  };
+  qTimer = setInterval(tryMatch, 2500); tryMatch();
+};
+$("qcancel").onclick = () => stopQueue(true);
+async function stopQueue(cancel) {
+  clearInterval(qTimer); if (qUnsub) qUnsub(); qTimer = qUnsub = null;
+  $("qbox").classList.add("hide"); $("find").classList.remove("hide");
+  if (cancel && user) { try { await deleteDoc(doc(db, "queue", user.uid)); } catch (e) {} }
+}
+
+/* ---------- Tautan, kode, tantangan ---------- */
+async function createGame(invUid, invName) {
+  say("lobbyerr", ""); const id = newId();
+  try {
+    await setDoc(doc(db, "games", id), newGame(user.uid, me.username, null, "", tcKey, invUid ? {invite: invUid, inviteName: invName} : {}));
+    openGame(id);
+  } catch (e) { say("lobbyerr", pretty(e)); }
+}
+$("link").onclick = () => createGame();
+$("join").onclick = () => { const c = $("code").value.trim().toUpperCase(); if (c) openGame(c); };
+
+/* ---------- Teman ---------- */
+const btn = (t, f, c) => { const b = document.createElement("button"); b.textContent = t; b.className = c || ""; b.onclick = f; return b; };
+const row = (t, ...b) => { const d = document.createElement("div"), s = document.createElement("span"); d.className = "li"; s.textContent = t; d.append(s, ...b); return d; };
+function drawFriends() {
+  const L = $("flist"); L.replaceChildren();
+  inv.forEach(g => L.append(row(g.whiteName + " menantangmu (" + g.tcl + ")", btn("Terima", () => openGame(g.id)))));
+  inR.filter(r => r.status === "pending").forEach(r => L.append(row(r.fromName + " ingin berteman", btn("Terima", () => updateDoc(doc(db, "requests", r.id), {status: "accepted"})))));
+  outR.filter(r => r.status === "pending").forEach(r => L.append(row("Menunggu " + r.toName)));
+  [...inR, ...outR].filter(r => r.status === "accepted").forEach(r => {
+    const mine = r.from === user.uid, fid = mine ? r.to : r.from, fn = mine ? r.toName : r.fromName;
+    L.append(row(fn, btn("Tantang", () => createGame(fid, fn), "alt")));
+  });
+  if (!L.children.length) { L.textContent = "Belum ada teman. Cari username di atas."; L.className = "muted"; } else L.className = "";
+}
+$("addf").onclick = async () => {
+  const l = $("fq").value.trim().toLowerCase().replace(/^@/, ""); say("ferr", "");
+  if (!l) return;
+  try {
+    const u = await getDoc(doc(db, "usernames", l));
+    if (!u.exists()) { say("ferr", "Username tidak ditemukan."); return; }
+    const fid = u.data().uid;
+    if (fid === user.uid) { say("ferr", "Itu username kamu sendiri."); return; }
+    const f = (await getDoc(doc(db, "users", fid))).data();
+    await setDoc(doc(db, "requests", user.uid + "_" + fid), {from: user.uid, to: fid, fromName: me.username, toName: f.username, status: "pending"});
+    say("ferr", "Permintaan terkirim ke " + f.username + "."); $("fq").value = "";
+  } catch (e) { say("ferr", pretty(e)); }
+};
+
+/* ---------- Membuka permainan ---------- */
+async function openGame(id) {
+  say("lobbyerr", "");
+  try {
+    const ref = doc(db, "games", id), s = await getDoc(ref);
+    if (!s.exists()) { go("lobby"); say("lobbyerr", "Kode tidak ditemukan."); history.replaceState(null, "", location.pathname); return; }
+    const d = s.data();
+    if (!d.black && d.white !== user.uid && (!d.invite || d.invite === user.uid)) await updateDoc(ref, {black: user.uid, blackName: me.username});
+    leave(); gid = id; gref = ref; sel = null; location.hash = id;
+    say("gcode", id); go("game");
+    unsub = onSnapshot(ref, x => { if (!x.exists()) return; data = x.data(); chess.load(data.fen); render(); });
+  } catch (e) { go("lobby"); say("lobbyerr", pretty(e)); }
+}
+function leave() { if (unsub) unsub(); unsub = gid = gref = data = null; }
+$("leave").onclick = () => { leave(); history.replaceState(null, "", location.pathname); go("lobby"); };
+$("copy").onclick = async () => { try { await navigator.clipboard.writeText(location.href); say("copy", "Tersalin"); setTimeout(() => say("copy", "Salin tautan"), 1500); } catch (e) {} };
+$("resign").onclick = async () => {
+  const c = mine(); if (!data || data.over || !c) return;
+  await updateDoc(gref, {over: true, result: (c === "w" ? "Putih" : "Hitam") + " menyerah. " + (c === "w" ? "Hitam" : "Putih") + " menang."});
+};
+const mine = () => !data ? null : data.white === user.uid ? "w" : data.black === user.uid ? "b" : null;
+
+/* ---------- Jam ---------- */
+const left = c => {
+  const run = !data.over && data.black && data.turnAt && chess.turn() === c;
+  return Math.max(0, (c === "w" ? data.wt : data.bt) - (run ? Date.now() - data.turnAt : 0));
+};
+const fmt = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+setInterval(() => {
+  if (!data || $("game").classList.contains("hide")) return;
+  const flip = mine() === "b", top = flip ? "w" : "b", bot = flip ? "b" : "w";
+  $("kTop").textContent = fmt(left(top)); $("kBot").textContent = fmt(left(bot));
+  const live = !data.over && data.black && data.turnAt;
+  $("kTop").classList.toggle("run", !!live && chess.turn() === top);
+  $("kBot").classList.toggle("run", !!live && chess.turn() === bot);
+  if (live && mine() && !flagging && left(chess.turn()) <= 0) {
+    flagging = true; const c = chess.turn();
+    updateDoc(gref, {over: true, [c === "w" ? "wt" : "bt"]: 0, result: "Waktu habis. " + (c === "w" ? "Hitam" : "Putih") + " menang."}).finally(() => flagging = false);
+  }
+}, 250);
+
+/* ---------- Papan ---------- */
+function render() {
+  const c = mine(), flip = c === "b", board = chess.board();
+  const targets = sel ? chess.moves({square: sel, verbose: true}) : [];
+  const kingSq = chess.in_check() ? findKing(board, chess.turn()) : null;
+  const el = $("board"); el.replaceChildren();
+  for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+    const rr = flip ? 7 - r : r, cc = flip ? 7 - f : f, sq = "abcdefgh"[cc] + (8 - rr), p = board[rr][cc];
+    const d = document.createElement("div");
+    d.className = "sq " + ((rr + cc) % 2 ? "d" : "l");
+    d.setAttribute("role", "gridcell"); d.setAttribute("aria-label", sq);
+    if (data.last && data.last.includes(sq)) d.classList.add("last");
+    if (sq === sel) d.classList.add("sel");
+    const t = targets.find(m => m.to === sq);
+    if (t) d.classList.add("hint", ...(p || t.flags.includes("e") ? ["cap"] : []));
+    if (sq === kingSq) d.classList.add("chk");
+    if (p) { const s = document.createElement("span"); s.className = "pc " + p.color; s.textContent = GLYPH[p.type]; d.appendChild(s); }
+    d.onclick = () => tap(sq);
+    el.appendChild(d);
+  }
+  say("pTop", (flip ? data.whiteName : data.blackName) || "Menunggu lawan…");
+  say("cTop", flip ? "Putih" : "Hitam");
+  say("pBot", (flip ? data.blackName : data.whiteName) || "Menunggu lawan…");
+  say("cBot", flip ? "Hitam" : "Putih");
+  say("gtc", data.tcl || "");
+  say("status", statusText(c));
+}
+function findKing(board, color) {
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const p = board[r][c]; if (p && p.type === "k" && p.color === color) return "abcdefgh"[c] + (8 - r); }
+}
+function statusText(c) {
+  if (data.over) return data.result;
+  if (!data.black) return data.invite ? "Menunggu " + data.inviteName + " menerima tantangan." : "Bagikan kode atau tautan ke temanmu.";
+  const t = chess.turn() === "w" ? "Putih" : "Hitam", chk = chess.in_check() ? " — skak!" : "";
+  if (!c) return "Menonton. Giliran " + t + chk;
+  return (chess.turn() === c ? "Giliranmu" : "Giliran lawan") + " (" + t + ")" + chk;
+}
+async function tap(sq) {
+  const c = mine();
+  if (!data || data.over || !data.black || !c || chess.turn() !== c || left(c) <= 0) return;
+  if (sel) {
+    const m = chess.move({from: sel, to: sq, promotion: "q"});
+    if (m) {
+      sel = null;
+      const end = chess.game_over(), now = Date.now(), key = c === "w" ? "wt" : "bt";
+      const rem = Math.max(0, data[key] - (data.turnAt ? now - data.turnAt : 0)) + data.inc;
+      let result = "";
+      if (chess.in_checkmate()) result = "Skakmat! " + (c === "w" ? "Putih" : "Hitam") + " menang.";
+      else if (end) result = "Remis.";
+      render();
+      try { await updateDoc(gref, {fen: chess.fen(), pgn: chess.pgn(), last: [m.from, m.to], over: end, result, [key]: rem, turnAt: now}); }
+      catch (e) { say("status", pretty(e)); }
+      return;
+    }
+  }
+  const p = chess.get(sq);
+  sel = p && p.color === c ? (sel === sq ? null : sq) : null;
+  render();
+}
+</script>
+</body>
+</html>
