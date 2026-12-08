@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Catur Online</title>
+<title>PUNYA JERRY</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
@@ -26,6 +26,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .row>button.fit{flex:0 0 auto}
 .err{color:var(--bad);min-height:1.2em;margin-top:8px;font-size:.9rem}
 .hide{display:none!important}
+button:disabled{opacity:.45;cursor:default}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
 .top span{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .top button{padding:8px 12px}
@@ -35,13 +36,20 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .seg button.on{background:var(--acc);color:#1b1500}.seg button.on small{color:#4a3800}
 .li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #2c423e}
 .li:first-child{border-top:0}
+.li b{color:var(--acc)}
+#msgs{max-height:160px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;font-size:.95rem;word-break:break-word}
+.m b{color:var(--acc)}.m.me b{color:var(--ink)}
 .li button{padding:8px 12px}
 .player{display:flex;justify-content:space-between;align-items:center;padding:6px 4px;font-weight:600}
 .player small{color:var(--mute);font-weight:400;margin-left:6px}
 .clock{font-variant-numeric:tabular-nums;font-size:1.3rem;font-weight:800;background:#12201d;border-radius:8px;padding:4px 12px}
 .clock.run{background:var(--acc);color:#1b1500}
-#board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border-radius:8px;overflow:hidden;user-select:none;touch-action:manipulation}
-.sq{position:relative;display:flex;align-items:center;justify-content:center;font-size:min(9.5vw,48px);line-height:1;cursor:pointer}
+#board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;aspect-ratio:1;border-radius:8px;overflow:hidden;user-select:none;touch-action:manipulation}
+.sq{position:relative;min-width:0;overflow:hidden;display:flex;align-items:center;justify-content:center;font-family:'Segoe UI Symbol','Noto Sans Symbols 2','Apple Symbols','DejaVu Sans',sans-serif;font-size:min(10.5vw,56px);line-height:1;cursor:pointer}
+.co{position:absolute;z-index:2;font:700 .65rem/1 'Bricolage Grotesque',sans-serif;font-style:normal;pointer-events:none}
+.rk{top:3px;left:4px}.fl{bottom:3px;right:4px}
+.sq.l .co{color:var(--dark)}.sq.d .co{color:var(--light)}
+#promo button{font-size:1.8rem;padding:4px 0;color:#fff}#promo button:last-child{font-size:1rem;color:var(--ink)}
 .sq.l{background:var(--light)}.sq.d{background:var(--dark)}
 .sq.last::before,.sq.sel::before{content:"";position:absolute;inset:0;background:rgba(224,165,38,.45)}
 .sq.sel::before{background:rgba(224,165,38,.8)}
@@ -58,7 +66,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 </head>
 <body>
 <main>
-  <h1>Catur Online</h1>
+  <h1>PUNYA JERRY</h1>
 
   <!-- 1. LOGIN GOOGLE -->
   <section id="auth" class="card hide">
@@ -80,6 +88,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
   <!-- 3. LOBI -->
   <section id="lobby" class="hide">
     <div class="top"><span id="who"></span><button id="out" class="alt">Keluar</button></div>
+    <div id="activeCard" class="card hide"><h2>Game berlangsung</h2><div id="active"></div></div>
     <div class="card">
       <h2>Mulai bermain</h2>
       <div class="seg" id="seg">
@@ -87,6 +96,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
         <button data-tc="blitz">Blitz<small>3 + 2</small></button>
         <button data-tc="rapid">Rapid<small>10 menit</small></button>
       </div>
+      <p id="tcinfo" class="muted" style="margin:0 0 10px"></p>
       <button id="find" style="width:100%">Cari lawan online</button>
       <div id="qbox" class="row hide"><span id="qtxt" class="muted"></span><button id="qcancel" class="alt fit">Batal</button></div>
       <div class="row"><button id="link" class="alt">Buat tautan untuk teman</button></div>
@@ -100,6 +110,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
       <div id="ferr" class="err" role="status"></div>
       <div id="flist"></div>
     </div>
+    <div class="card"><h2 id="lbt">Peringkat</h2><div id="lb"></div></div>
   </section>
 
   <!-- 4. PERMAINAN -->
@@ -109,14 +120,24 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
     <div id="board" role="grid" aria-label="Papan catur"></div>
     <div class="player"><span><span id="pBot"></span><small id="cBot"></small></span><span class="clock" id="kBot"></span></div>
     <div id="status" role="status"></div>
-    <div class="row"><button id="resign" class="alt">Menyerah</button><button id="copy" class="alt">Salin tautan</button></div>
+    <div id="promo" class="row hide"></div>
+    <div id="resignBox" class="card hide"><span>Yakin mau menyerah? Kamu akan dianggap kalah.</span>
+      <div class="row"><button id="resignYes">Ya, menyerah</button><button id="resignNo" class="alt">Batal</button></div></div>
+    <div id="drawBox" class="card hide"><span>Lawan menawarkan remis.</span>
+      <div class="row"><button id="drawYes">Terima</button><button id="drawNo" class="alt">Tolak</button></div></div>
+    <div id="away" class="card hide"><span id="awayTxt"></span>
+      <div class="row"><button id="claimWin">Klaim kemenangan</button><button id="claimDraw" class="alt">Klaim remis</button></div></div>
+    <div class="row"><button id="abort" class="alt hide">Batalkan game</button><button id="resign" class="alt">Menyerah</button><button id="offerDraw" class="alt">Tawarkan remis</button></div>
+    <div class="row"><button id="rematch" class="hide">Rematch</button><button id="copy" class="alt">Salin tautan</button></div>
+    <div class="card" style="margin-top:14px"><div id="msgs" class="muted" aria-live="polite">Belum ada pesan.</div>
+      <div class="row" id="chatin"><input id="msg" maxlength="200" placeholder="Tulis pesan" autocomplete="off"><button id="send" class="fit">Kirim</button></div></div>
   </section>
 </main>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithPopup,GoogleAuthProvider,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,doc,collection,query,where,setDoc,getDoc,getDocs,updateDoc,deleteDoc,onSnapshot,runTransaction,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,doc,collection,query,where,setDoc,getDoc,getDocs,updateDoc,deleteDoc,onSnapshot,runTransaction,orderBy,limit,addDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // === GANTI dengan konfigurasi proyek Firebase-mu ===
 const firebaseConfig = {
@@ -134,12 +155,15 @@ const go = n => ["auth","uname","lobby","game"].forEach(x => $(x).classList.togg
 const say = (id, t) => $(id).textContent = t;
 const pretty = e => ({"permission-denied":"Akses ditolak. Periksa aturan Firestore.","auth/popup-closed-by-user":"Login dibatalkan.","auth/unauthorized-domain":"Domain ini belum diizinkan di Firebase Authentication."}[e.code] || e.message);
 const TC = {bullet:{base:60000,inc:0,l:"Bullet 1+0"}, blitz:{base:180000,inc:2000,l:"Blitz 3+2"}, rapid:{base:600000,inc:0,l:"Rapid 10+0"}};
-const GLYPH = {k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
+const GLYPH = {k:"♚\uFE0E",q:"♛\uFE0E",r:"♜\uFE0E",b:"♝\uFE0E",n:"♞\uFE0E",p:"♟\uFE0E"};
+const START = new Chess().fen().split(" ").slice(0, 4).join(" ");
+const rt = k => (me && me.ratings && me.ratings[k]) || 800;
+const nm = (n, r) => n ? n + (r ? " (" + r + ")" : "") : "Menunggu lawan…";
 const newId = () => Array.from({length:5}, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.random()*32|0]).join("");
 const chess = new Chess();
 let user = null, me = null, tcKey = "blitz", subs = [], inR = [], outR = [], inv = [];
 let gid = null, gref = null, unsub = null, data = null, sel = null, flagging = false;
-let qUnsub = null, qTimer = null;
+let qUnsub = null, qTimer = null, chatUnsub = null, actW = [], actB = [], beatNow = true;
 
 /* ---------- Login & username ---------- */
 $("google").onclick = async () => { say("autherr", ""); try { await signInWithPopup(auth, new GoogleAuthProvider()); } catch (e) { say("autherr", pretty(e)); } };
@@ -171,6 +195,11 @@ $("saveName").onclick = async () => {
 
 function start() {
   say("who", "@" + me.username);
+  subs.push(onSnapshot(doc(db, "users", user.uid), s => { if (s.exists()) { me = s.data(); markTc(); } }));
+  markTc(); loadBoard();
+  const gm = collection(db, "games");
+  subs.push(onSnapshot(query(gm, where("white", "==", user.uid), where("over", "==", false)), s => { actW = s.docs.map(d => ({id: d.id, ...d.data()})); drawActive(); }));
+  subs.push(onSnapshot(query(gm, where("black", "==", user.uid), where("over", "==", false)), s => { actB = s.docs.map(d => ({id: d.id, ...d.data()})); drawActive(); }));
   const rq = collection(db, "requests");
   subs.push(onSnapshot(query(rq, where("to", "==", user.uid)), s => { inR = s.docs.map(d => ({id: d.id, ...d.data()})); drawFriends(); }));
   subs.push(onSnapshot(query(rq, where("from", "==", user.uid)), s => { outR = s.docs.map(d => ({id: d.id, ...d.data()})); drawFriends(); }));
@@ -180,14 +209,17 @@ function start() {
 }
 
 /* ---------- Kecepatan ---------- */
-document.querySelectorAll("#seg button").forEach(b => b.onclick = () => { tcKey = b.dataset.tc; markTc(); });
-const markTc = () => document.querySelectorAll("#seg button").forEach(b => b.classList.toggle("on", b.dataset.tc === tcKey));
+document.querySelectorAll("#seg button").forEach(b => b.onclick = () => { tcKey = b.dataset.tc; markTc(); loadBoard(); });
+function markTc() {
+  document.querySelectorAll("#seg button").forEach(b => { b.classList.toggle("on", b.dataset.tc === tcKey); b.querySelector("small").textContent = me ? rt(b.dataset.tc) : ""; });
+  say("tcinfo", TC[tcKey].l);
+}
 markTc();
 
 /* ---------- Data permainan ---------- */
 const newGame = (w, wn, b, bn, tc, x = {}) => ({
   white: w, whiteName: wn, black: b, blackName: bn, fen: new Chess().fen(), pgn: "", last: null,
-  over: false, result: "", tc, tcl: TC[tc].l, wt: TC[tc].base, bt: TC[tc].base, inc: TC[tc].inc,
+  over: false, result: "", winner: "", ply: 0, wR: 0, bR: 0, wSeen: Date.now(), bSeen: Date.now(), pos: [START], tc, tcl: TC[tc].l, wt: TC[tc].base, bt: TC[tc].base, inc: TC[tc].inc,
   turnAt: null, created: serverTimestamp(), ...x
 });
 
@@ -195,7 +227,7 @@ const newGame = (w, wn, b, bn, tc, x = {}) => ({
 $("find").onclick = async () => {
   say("lobbyerr", "");
   const tc = tcKey, qref = doc(db, "queue", user.uid);
-  try { await setDoc(qref, {uid: user.uid, name: me.username, tc, gameId: null, t: Date.now()}); } catch (e) { say("lobbyerr", pretty(e)); return; }
+  try { await setDoc(qref, {uid: user.uid, name: me.username, tc, r: rt(tc), gameId: null, t: Date.now()}); } catch (e) { say("lobbyerr", pretty(e)); return; }
   $("qbox").classList.remove("hide"); $("find").classList.add("hide");
   say("qtxt", "Mencari lawan " + TC[tc].l + "…");
   qUnsub = onSnapshot(qref, s => { const d = s.data(); if (d && d.gameId) { stopQueue(false); deleteDoc(qref); openGame(d.gameId); } });
@@ -209,7 +241,7 @@ $("find").onclick = async () => {
         const a = await t.get(qref), b = await t.get(c.ref);
         if (!a.exists() || !b.exists() || a.data().gameId || b.data().gameId) throw 0;
         t.update(qref, {gameId: id}); t.update(c.ref, {gameId: id});
-        t.set(doc(db, "games", id), newGame(b.data().uid, b.data().name, user.uid, me.username, tc));
+        t.set(doc(db, "games", id), newGame(b.data().uid, b.data().name, user.uid, me.username, tc, {wR: b.data().r || 800, bR: rt(tc)}));
       });
     } catch (e) {}
   };
@@ -226,7 +258,7 @@ async function stopQueue(cancel) {
 async function createGame(invUid, invName) {
   say("lobbyerr", ""); const id = newId();
   try {
-    await setDoc(doc(db, "games", id), newGame(user.uid, me.username, null, "", tcKey, invUid ? {invite: invUid, inviteName: invName} : {}));
+    await setDoc(doc(db, "games", id), newGame(user.uid, me.username, null, "", tcKey, {wR: rt(tcKey), ...(invUid ? {invite: invUid, inviteName: invName} : {})}));
     openGame(id);
   } catch (e) { say("lobbyerr", pretty(e)); }
 }
@@ -268,18 +300,25 @@ async function openGame(id) {
     const ref = doc(db, "games", id), s = await getDoc(ref);
     if (!s.exists()) { go("lobby"); say("lobbyerr", "Kode tidak ditemukan."); history.replaceState(null, "", location.pathname); return; }
     const d = s.data();
-    if (!d.black && d.white !== user.uid && (!d.invite || d.invite === user.uid)) await updateDoc(ref, {black: user.uid, blackName: me.username});
-    leave(); gid = id; gref = ref; sel = null; location.hash = id;
+    if (!d.black && d.white !== user.uid && (!d.invite || d.invite === user.uid)) await updateDoc(ref, {black: user.uid, blackName: me.username, bR: rt(d.tc), bSeen: Date.now()});
+    leave(); gid = id; gref = ref; sel = null; beatNow = true; location.hash = id;
     say("gcode", id); go("game");
-    unsub = onSnapshot(ref, x => { if (!x.exists()) return; data = x.data(); chess.load(data.fen); render(); });
+    $("msgs").replaceChildren();
+    chatUnsub = onSnapshot(query(collection(ref, "messages"), orderBy("t"), limit(50)), x => drawChat(x.docs.map(d => d.data())));
+    unsub = onSnapshot(ref, x => { if (!x.exists()) return; data = x.data(); chess.load(data.fen); render(); maybeRate(); if (beatNow) { beatNow = false; beat(); }
+      const me2 = mine(); if (data.next && me2 && data[me2 + "Rm"] && opened !== data.next) { opened = data.next; openGame(data.next); } });
   } catch (e) { go("lobby"); say("lobbyerr", pretty(e)); }
 }
-function leave() { if (unsub) unsub(); unsub = gid = gref = data = null; }
-$("leave").onclick = () => { leave(); history.replaceState(null, "", location.pathname); go("lobby"); };
+function leave() { if (unsub) unsub(); if (chatUnsub) chatUnsub(); unsub = chatUnsub = gid = gref = data = null; }
+$("leave").onclick = () => {
+  if (data && mine() && data.black && !data.over && !confirm("Game masih berjalan. Lawan bisa mengklaim kemenangan setelah kamu pergi 60 detik. Kamu bisa kembali lewat tombol Lanjutkan di lobi. Keluar sekarang?")) return;
+  leave(); history.replaceState(null, "", location.pathname); go("lobby"); loadBoard();
+};
 $("copy").onclick = async () => { try { await navigator.clipboard.writeText(location.href); say("copy", "Tersalin"); setTimeout(() => say("copy", "Salin tautan"), 1500); } catch (e) {} };
-$("resign").onclick = async () => {
+$("resignYes").onclick = async () => {
+  resigning = false;
   const c = mine(); if (!data || data.over || !c) return;
-  await updateDoc(gref, {over: true, result: (c === "w" ? "Putih" : "Hitam") + " menyerah. " + (c === "w" ? "Hitam" : "Putih") + " menang."});
+  await updateDoc(gref, {over: true, winner: c === "w" ? "b" : "w", result: (c === "w" ? "Putih" : "Hitam") + " menyerah. " + (c === "w" ? "Hitam" : "Putih") + " menang."});
 };
 const mine = () => !data ? null : data.white === user.uid ? "w" : data.black === user.uid ? "b" : null;
 
@@ -298,7 +337,7 @@ setInterval(() => {
   $("kBot").classList.toggle("run", !!live && chess.turn() === bot);
   if (live && mine() && !flagging && left(chess.turn()) <= 0) {
     flagging = true; const c = chess.turn();
-    updateDoc(gref, {over: true, [c === "w" ? "wt" : "bt"]: 0, result: "Waktu habis. " + (c === "w" ? "Hitam" : "Putih") + " menang."}).finally(() => flagging = false);
+    updateDoc(gref, {over: true, winner: c === "w" ? "b" : "w", [c === "w" ? "wt" : "bt"]: 0, result: "Waktu habis. " + (c === "w" ? "Hitam" : "Putih") + " menang."}).finally(() => flagging = false);
   }
 }, 250);
 
@@ -318,45 +357,202 @@ function render() {
     const t = targets.find(m => m.to === sq);
     if (t) d.classList.add("hint", ...(p || t.flags.includes("e") ? ["cap"] : []));
     if (sq === kingSq) d.classList.add("chk");
+    if (f === 0) { const i = document.createElement("i"); i.className = "co rk"; i.textContent = 8 - rr; d.appendChild(i); }
+    if (r === 7) { const i = document.createElement("i"); i.className = "co fl"; i.textContent = "abcdefgh"[cc]; d.appendChild(i); }
     if (p) { const s = document.createElement("span"); s.className = "pc " + p.color; s.textContent = GLYPH[p.type]; d.appendChild(s); }
     d.onclick = () => tap(sq);
     el.appendChild(d);
   }
-  say("pTop", (flip ? data.whiteName : data.blackName) || "Menunggu lawan…");
+  say("pTop", nm(flip ? data.whiteName : data.blackName, flip ? data.wR : data.bR));
   say("cTop", flip ? "Putih" : "Hitam");
-  say("pBot", (flip ? data.blackName : data.whiteName) || "Menunggu lawan…");
+  say("pBot", nm(flip ? data.blackName : data.whiteName, flip ? data.bR : data.wR));
   say("cBot", flip ? "Hitam" : "Putih");
   say("gtc", data.tcl || "");
   say("status", statusText(c));
+  if (chess.turn() !== c) $("promo").classList.add("hide");
+  $("chatin").classList.toggle("hide", !c);
+  const o = c === "w" ? "b" : "w", live = c && data.black && !data.over;
+  const ply = data.ply || 0, early = c && !data.over && ply < 2;
+  if (!live || early) resigning = false;
+  $("abort").classList.toggle("hide", !early);
+  $("resign").classList.toggle("hide", !live || early);
+  $("offerDraw").classList.toggle("hide", !live || early);
+  $("resignBox").classList.toggle("hide", !resigning);
+  $("offerDraw").disabled = !!data.drawBy || Date.now() - (data.drawNo || 0) < 30000;
+  $("offerDraw").textContent = data.drawBy === c ? "Remis ditawarkan" : "Tawarkan remis";
+  $("drawBox").classList.toggle("hide", !(live && data.drawBy && data.drawBy !== c));
+  const rb = $("rematch"), showR = c && data.black && data.over && !data.aborted;
+  rb.classList.toggle("hide", !showR);
+  if (showR) { rb.disabled = !!data[c + "Rm"]; rb.textContent = data[c + "Rm"] ? "Menunggu lawan…" : data[o + "Rm"] ? "Terima rematch" : "Rematch"; }
 }
 function findKing(board, color) {
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const p = board[r][c]; if (p && p.type === "k" && p.color === color) return "abcdefgh"[c] + (8 - r); }
 }
 function statusText(c) {
-  if (data.over) return data.result;
+  if (data.over) return data.result + ratingNote() + (mine() && data[(mine() === "w" ? "b" : "w") + "Rm"] && !data[mine() + "Rm"] ? " Lawan mengajak rematch." : "");
   if (!data.black) return data.invite ? "Menunggu " + data.inviteName + " menerima tantangan." : "Bagikan kode atau tautan ke temanmu.";
   const t = chess.turn() === "w" ? "Putih" : "Hitam", chk = chess.in_check() ? " — skak!" : "";
   if (!c) return "Menonton. Giliran " + t + chk;
-  return (chess.turn() === c ? "Giliranmu" : "Giliran lawan") + " (" + t + ")" + chk;
+  return (chess.turn() === c ? "Giliranmu" : "Giliran lawan") + " (" + t + ")" + chk + (data.drawNo && Date.now() - data.drawNo < 6000 ? " Tawaran remis ditolak." : "");
 }
-async function tap(sq) {
+/* ---------- Tawaran remis & rematch ---------- */
+let opened = null;
+const fail = e => say("status", pretty(e));
+$("offerDraw").onclick = () => { const c = mine(); if (!data || data.over || !c || data.drawBy) return; updateDoc(gref, {drawBy: c}).catch(fail); };
+$("drawYes").onclick = () => { if (!data || data.over || !mine() || !data.drawBy) return; updateDoc(gref, {over: true, winner: "d", drawBy: null, result: "Remis disepakati."}).catch(fail); };
+$("drawNo").onclick = () => { if (!data || data.over) return; updateDoc(gref, {drawBy: null, drawNo: Date.now()}).catch(fail); };
+$("rematch").onclick = async () => {
+  const c = mine(); if (!data || !data.over || !c || !data.black) return;
+  try {
+    await runTransaction(db, async t => {
+      const g = (await t.get(gref)).data(), o = c === "w" ? "b" : "w";
+      if (g.next || g[c + "Rm"]) return;
+      if (g[o + "Rm"]) {
+        const id = newId(), r = g.rated === true ? {w: g.br, b: g.wr} : {w: g.bR, b: g.wR};
+        t.set(doc(db, "games", id), newGame(g.black, g.blackName, g.white, g.whiteName, g.tc, {wR: r.w, bR: r.b}));
+        t.update(gref, {next: id, [c + "Rm"]: true});
+      } else t.update(gref, {[c + "Rm"]: true});
+    });
+  } catch (e) { fail(e); }
+};
+
+/* ---------- Konfirmasi menyerah & batalkan game (abort) ---------- */
+let resigning = false;
+$("resign").onclick = () => { resigning = true; render(); };
+$("resignNo").onclick = () => { resigning = false; render(); };
+$("abort").onclick = () => {
+  const c = mine(); if (!data || data.over || !c || (data.ply || 0) >= 2) return;
+  updateDoc(gref, {over: true, aborted: true, winner: "", rated: "skip", drawBy: null, result: "Game dibatalkan. Rating tidak berubah."}).catch(fail);
+};
+
+/* ---------- Lawan kabur (abandon) ---------- */
+function beat() {
+  const c = mine();
+  if (!data || data.over || !data.black || !c || $("game").classList.contains("hide")) return;
+  updateDoc(gref, {[c + "Seen"]: Date.now()}).catch(() => {});
+}
+setInterval(beat, 5000);
+function awayCheck() {
+  const c = mine(), box = $("away");
+  if (!data || data.over || !data.black || !c || $("game").classList.contains("hide")) { box.classList.add("hide"); return; }
+  const seen = data[(c === "w" ? "b" : "w") + "Seen"] || 0, gap = Date.now() - seen;
+  if (!seen || gap < 15000) { box.classList.add("hide"); return; }
+  const ready = gap >= 60000;
+  box.classList.remove("hide");
+  say("awayTxt", ready ? "Lawan meninggalkan game. Pilih klaim." : "Lawan terputus. Klaim tersedia dalam " + Math.ceil((60000 - gap) / 1000) + " dtk.");
+  $("claimWin").disabled = !ready; $("claimDraw").disabled = !ready;
+}
+setInterval(awayCheck, 1000);
+async function claim(draw) {
+  const c = mine(); if (!data || data.over || !c) return;
+  if (Date.now() - (data[(c === "w" ? "b" : "w") + "Seen"] || 0) < 60000) return;
+  const name = c === "w" ? "Putih" : "Hitam";
+  try { await updateDoc(gref, {over: true, winner: draw ? "d" : c, result: draw ? "Remis. Lawan meninggalkan game." : name + " menang. Lawan meninggalkan game."}); }
+  catch (e) { say("status", pretty(e)); }
+}
+$("claimWin").onclick = () => claim(false);
+$("claimDraw").onclick = () => claim(true);
+
+/* ---------- Lanjutkan game ---------- */
+function drawActive() {
+  const L = $("active"), now = Date.now(); L.replaceChildren();
+  [...actW, ...actB].filter(g => now - Math.max(g.wSeen || 0, g.bSeen || 0, g.turnAt || 0) < 3600000).forEach(g =>
+    L.append(row((g.whiteName || "?") + " vs " + (g.blackName || "menunggu lawan") + " (" + g.tcl + ")", btn("Lanjutkan", () => openGame(g.id)))));
+  $("activeCard").classList.toggle("hide", !L.children.length);
+}
+
+/* ---------- Chat ---------- */
+function drawChat(list) {
+  const L = $("msgs"), atEnd = L.scrollHeight - L.scrollTop - L.clientHeight < 40;
+  L.replaceChildren();
+  if (!list.length) { L.textContent = "Belum ada pesan."; L.className = "muted"; return; }
+  L.className = "";
+  list.forEach(m => {
+    const d = document.createElement("div"), b = document.createElement("b");
+    d.className = "m" + (m.uid === user.uid ? " me" : ""); b.textContent = m.name + ": ";
+    d.append(b, document.createTextNode(m.text)); L.append(d);
+  });
+  if (atEnd) L.scrollTop = L.scrollHeight;
+}
+async function sendMsg() {
+  const t = $("msg").value.trim(); if (!t || !gref || !mine()) return;
+  $("msg").value = "";
+  try { await addDoc(collection(gref, "messages"), {uid: user.uid, name: me.username, text: t.slice(0, 200), t: Date.now()}); }
+  catch (e) { say("status", pretty(e)); }
+}
+$("send").onclick = sendMsg;
+$("msg").onkeydown = e => { if (e.key === "Enter") sendMsg(); };
+
+/* ---------- Rating Elo (K=16: lawan seimbang = +8 / -8) ---------- */
+let rating = false;
+function ratingNote() {
+  const c = mine(); if (data.rated !== true || !c) return "";
+  const d = c === "w" ? data.dw : -data.dw;
+  return " Ratingmu " + (d > 0 ? "+" : "") + d + " (" + (c === "w" ? data.wr : data.br) + ").";
+}
+async function maybeRate() {
+  if (!data || !data.over || data.rated || !mine() || !data.black || !data.winner || rating) return;
+  rating = true;
+  try {
+    await runTransaction(db, async t => {
+      const g = (await t.get(gref)).data();
+      if (g.rated) return;
+      if ((g.ply || 0) < 2) { t.update(gref, {rated: "skip"}); return; }
+      const wr = doc(db, "users", g.white), br = doc(db, "users", g.black);
+      const ws = await t.get(wr), bs = await t.get(br), k = g.tc;
+      const rw = ((ws.data().ratings || {})[k]) || 800, rb = ((bs.data().ratings || {})[k]) || 800;
+      const ew = 1 / (1 + Math.pow(10, (rb - rw) / 400));
+      const sw = g.winner === "w" ? 1 : g.winner === "d" ? 0.5 : 0;
+      let dw = Math.round(16 * (sw - ew));
+      if (sw === 1) dw = Math.max(1, dw); if (sw === 0) dw = Math.min(-1, dw);
+      t.update(wr, {["ratings." + k]: rw + dw});
+      t.update(br, {["ratings." + k]: rb - dw});
+      t.update(gref, {rated: true, dw, wr: rw + dw, br: rb - dw});
+    });
+  } catch (e) {}
+  rating = false;
+}
+async function loadBoard() {
+  const k = tcKey, L = $("lb"); say("lbt", "Peringkat " + TC[k].l.split(" ")[0]);
+  L.textContent = "Memuat…"; L.className = "muted";
+  try {
+    const s = await getDocs(query(collection(db, "users"), orderBy("ratings." + k, "desc"), limit(20)));
+    if (!s.docs.length) { L.textContent = "Belum ada pemain berperingkat. Selesaikan satu game dulu."; return; }
+    L.replaceChildren(); L.className = "";
+    s.docs.forEach((d, i) => { const u = d.data(), b = document.createElement("b"); b.textContent = u.ratings[k]; L.append(row((i + 1) + ". @" + u.username + (d.id === user.uid ? " (kamu)" : ""), b)); });
+  } catch (e) { L.textContent = pretty(e); }
+}
+
+function askPromo(from, to) {
+  const P = $("promo"); P.replaceChildren(); P.classList.remove("hide");
+  ["q","r","b","n"].forEach(t => P.append(btn(GLYPH[t], () => { P.classList.add("hide"); play(from, to, t); }, "alt")));
+  P.append(btn("Batal", () => P.classList.add("hide"), "alt"));
+}
+function play(from, to, promo) {
+  const c = mine(), m = chess.move({from, to, promotion: promo});
+  if (!m) return false;
+  sel = null;
+  const pk = chess.fen().split(" ").slice(0, 4).join(" "), pos = (data.pos || [START]).concat(pk);
+  const rep = pos.filter(x => x === pk).length >= 3;
+  const end = chess.game_over() || rep, now = Date.now(), key = c === "w" ? "wt" : "bt";
+  const rem = Math.max(0, data[key] - (data.turnAt ? now - data.turnAt : 0)) + data.inc;
+  let result = "";
+  if (chess.in_checkmate()) result = "Skakmat! " + (c === "w" ? "Putih" : "Hitam") + " menang.";
+  else if (rep) result = "Remis karena langkah berulang.";
+  else if (end) result = "Remis.";
+  render();
+  updateDoc(gref, {fen: chess.fen(), pgn: chess.pgn(), last: [m.from, m.to], over: end, winner: chess.in_checkmate() ? c : end ? "d" : "", ply: (data.ply || 0) + 1, pos, drawBy: null, result, [key]: rem, turnAt: now}).catch(e => say("status", pretty(e)));
+  return true;
+}
+function tap(sq) {
   const c = mine();
   if (!data || data.over || !data.black || !c || chess.turn() !== c || left(c) <= 0) return;
   if (sel) {
-    const m = chess.move({from: sel, to: sq, promotion: "q"});
-    if (m) {
-      sel = null;
-      const end = chess.game_over(), now = Date.now(), key = c === "w" ? "wt" : "bt";
-      const rem = Math.max(0, data[key] - (data.turnAt ? now - data.turnAt : 0)) + data.inc;
-      let result = "";
-      if (chess.in_checkmate()) result = "Skakmat! " + (c === "w" ? "Putih" : "Hitam") + " menang.";
-      else if (end) result = "Remis.";
-      render();
-      try { await updateDoc(gref, {fen: chess.fen(), pgn: chess.pgn(), last: [m.from, m.to], over: end, result, [key]: rem, turnAt: now}); }
-      catch (e) { say("status", pretty(e)); }
-      return;
-    }
+    const pm = chess.moves({square: sel, verbose: true}).find(m => m.to === sq && m.flags.includes("p"));
+    if (pm) { askPromo(sel, sq); return; }
+    if (play(sel, sq)) return;
   }
+  $("promo").classList.add("hide");
   const p = chess.get(sq);
   sel = p && p.color === c ? (sel === sq ? null : sq) : null;
   render();
